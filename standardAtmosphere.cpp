@@ -54,7 +54,7 @@ AtmosProperties stdAtmosModel1972(double altitude){
 
     //convert from geometric to geopotential altitude h
     double h = R0*altitude / (R0+altitude);
-    int layer = 0;
+    int layer = 6;   // default to top layer 
 
     //use a for loop to determine which layer the geopotential altitude is in
     for(int i = 0; i<7; i++){
@@ -103,7 +103,7 @@ AtmosProperties stdAtmosModel1972(double altitude){
 //Function for 1962 atmospheric model. Function is called when geometric altitude > 86km
 AtmosProperties stdAtmosModel1962(double altitude){
     //use a for loop to determine which layer the geometric altitude is in
-    int layer = 0;
+    int layer = 3;//default to the top layer
     for(int i = 0; i<4; i++){
         if (altitude >= upperAtmosLayers[i].z_low && altitude < upperAtmosLayers[i].z_high){
             layer = i;

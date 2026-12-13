@@ -3,76 +3,169 @@
 #include <iomanip>
 #include <cmath>
 #include <string>
+#include <sstream>
+#include <vector>
+#include <filesystem>
 #include "trajectory.h"
 #include "Aerodynamics.h"
+#include "standardAtmosphere.h"
+#include "Heating.h"
 
-constexpr double PI = 3.14159265358979323846;
+const double PI = 3.14159265;
 
-// Export trajectory history to a CSV file
-void ExportTrajectory(const Trajectory &trajectory, const std::string &filename){
+
+struct EntryConditions {
+    double gamma;
+    double V0;
+};
+
+const std::vector<EntryConditions> TABLE1 = {
+    { -1.0, 7.9999 },
+    { -2.0, 7.9772 },
+    { -3.0, 7.9398 },
+    { -4.0, 7.8885 },
+    { -5.0, 7.8239 },
+    { -6.0, 7.7473 },
+    { -7.0, 7.6599 },
+    { -8.0, 7.5628 },
+    { -9.0, 7.4575 },
+    { -10.0, 7.3452 }
+};
+
+struct Vehicle {
+    std::string name;
+    VehicleType type;
+    double mass;
+    double Aref;
+    std::vector<double> alphas_deg;
+};
+
+
+void ExportTrajectory(const Trajectory& trajectory, const std::string& filename) {
 
     std::ofstream file(filename);
 
-    if(!file.is_open()){
-        std::cerr << "Failed to open " << filename << std::endl;
-        return;
-    }
-
     file << "Time,Velocity,FlightPathAngle,Altitude\n";
-    file << std::setprecision(12);
 
-    for(size_t i = 0; i < trajectory.t.size(); i++){
-
-        file << trajectory.t[i] << ","
-             << trajectory.V[i] << ","
-             << trajectory.Y[i] * 180.0 / PI << ","
-             << trajectory.h[i] << "\n";
+    for (size_t i = 0; i < trajectory.t.size(); i++) {
+        file << trajectory.t[i] << "," << trajectory.V[i] << "," << trajectory.Y[i] * 180.0 / PI << "," << trajectory.h[i] << "\n";
     }
 
     file.close();
 
-    std::cout << filename << " exported successfully." << std::endl;
+    std::cout << "Case" << filename << " exported to folder." << std::endl;
+}
+void ExportHeating(const HeatingData& heatingData, const std::string& filename) {
+    std::ofstream file(filename);
+    file << "Time,q_stag_Wcm2,q_ref_Wcm2\n";
+
+    for (int i = 0; i < heatingData.t.size(); i++) {
+        file << heatingData.t[i] << "," << heatingData.qstag[i] << "," << heatingData.qref[i] << "\n";
+    }
+    file.close();
+
+    std::cout << "Case" << filename << " exported to folder" << std::endl;
 }
 
-int main(){
+Trajectory LoadTrajectory(const std::string& filename) {
+    //this function can read a trajectory. will be needed to reduce the number of runs we do
+    Trajectory trajectory;
+    std::ifstream file(filename);
 
-    //Calculate baseline trajectory
-    double gamma0 = -5.0 * PI / 180.0; //radians, initial flight path angle
-    double v0 = 7823.9; //m/s, initial velocity
-    double h0 = 120000; //m
-    double alpha_cone = 0.0* PI / 180.0;
-    double alpha_conoid = 18.0* PI / 180.0;
+    std::string line;
+    std::getline(file, line);   // skip header
 
-    //Define initial state vector
-    State X0 = {v0, gamma0, h0};
+    while (std::getline(file, line)) {
+        if (line.empty()) continue;
 
-    //integration time step
-    double dt = 0.5; //s
+        //pulls the row
+        std::stringstream row(line);
+        //pulls the cell
+        std::string cell;
 
-    //Elliptic Cone geometry, mass
-    double mass_cone = 500; //kg, mass
-    double a = 1.5; //m, semi-major axis
-    double b = 1.0; //m, smemi-minor axis
-    double Aref_cone = PI * a * b;
+        //get each thing and then add it to trajectory
+        std::getline(row, cell, ',');
+        double time = std::stod(cell);
+        trajectory.t.push_back(time);
 
-    //Bi-Parabolic Conoid geometry, mass
-    double mass_conoid = 500; //kg, mass
-    double m = 1.123812; //helper variable m
-    double c = 1.2; //scale factor
-    double delta_c1 = 30.0 * PI / 180.0; //deflection angle
-    double Aref_conoid = (4.0/3.0) * c *c *pow((m/cos(delta_c1)),3);
+        std::getline(row, cell, ',');
+        double Vel = std::stod(cell);
+        trajectory.V.push_back(Vel);
 
-    
-    Trajectory cone_trajectory = CalculateTrajectory(X0, dt, 
-        mass_cone, Aref_cone, alpha_cone, VehicleType::Cone);
+        std::getline(row, cell, ',');
+        double Yval = std::stod(cell);
+        trajectory.Y.push_back(Yval * PI / 180.0);//need to go to rads 
 
-    Trajectory conoid_trajectory = CalculateTrajectory(X0, dt, 
-        mass_conoid, Aref_conoid, alpha_conoid, VehicleType::Conoid);
-    
-    // Export trajectory data
-    ExportTrajectory(cone_trajectory, "cone_trajectory.csv");
-    ExportTrajectory(conoid_trajectory, "conoid_trajectory.csv");
-    
+        std::getline(row, cell, ',');
+        double height = std::stod(cell);
+        trajectory.Y.push_back(height);
+    }
 
-    return 0;
+    return trajectory;
+}
+
+
+void SweepTrajs(const std::vector<Vehicle>& vehicles, const std::string& outputFolder) {
+
+    const double h0 = 120000.0;  
+    const double dt = 0.5;
+
+    std::filesystem::create_directories(outputFolder);
+   
+
+    for (const Vehicle& vehicle : vehicles) {
+        for (double alpha_deg : vehicle.alphas_deg) {
+
+            for (const EntryConditions& condition : TABLE1) {
+
+                //process the filename, 2 steps so i can use a format that allows me to trim some info
+                std::string name = std::format("{}_gamma{}deg_V{:.4f}kms_alpha{:.1f}deg",
+                    vehicle.name, (int)condition.gamma, condition.V0, alpha_deg);
+                std::string trajFile = outputFolder + "/" + name + "_trajectory.csv";
+
+                //trajectory calculator
+                State X0 = { condition.V0 * 1000.0, condition.gamma * PI / 180.0, h0 };
+                Trajectory trajectory = CalculateTrajectory(X0, dt, vehicle.mass, vehicle.Aref,alpha_deg * PI / 180.0, vehicle.type);
+                
+                
+                //if the trajectory doesn't reach the ground (I added limits for time and if h>150km (that height means it will skip a long time) 
+                //then it abort. the idea is we want the capsule to return to earth in a timely manner and not bounce around LEO for a long time
+                //becuase presumably we care about accuracy in recovery 
+                if (trajectory.h.back() > 0.0) {
+                    std::cout << name << " did not complete landing in reasoanble time" << std::endl;
+                    continue;
+                }
+
+                //if the result reachees the ground, export
+                ExportTrajectory(trajectory, trajFile);
+
+            }
+        }
+    }
+}
+
+
+
+
+
+int main() {
+
+    std::cout << "Program started" << std::endl;
+
+    //cone geometry
+    double a = 1.5;// m
+    double b = 1.0;// m
+
+    // conid geometry
+    double SF = 1.2; //scale factor
+    double deltaC = 30.0 * PI / 180.0;    // rad, deflection angle
+    std::vector<Vehicle> vehicles = {
+        { "cone",   VehicleType::Cone,   500.0, PI * a * b,
+          { 0.0, 2.0, 4.0, 5.0 } },
+        { "conoid", VehicleType::Conoid, 500.0, (4.0 / 3.0) * SF * SF * pow((1.123812 / cos(deltaC)), 3),
+          { 12.0, 15.0, 18.0, 21.0, 24.0 } }
+    };
+
+    SweepTrajs(vehicles, "sweep_trajectories");
+
 }

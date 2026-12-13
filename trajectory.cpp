@@ -2,9 +2,14 @@
 #include "StandardAtmosphere.h"
 #include <cmath>
 #include "Aerodynamics.h"
+#include <iostream> 
 // Earth Constants
 const double Re = 6371000.0; // Earth radius [m]
 const double mu = 3.986004418e14;  // Gravitational parameter [m^3/s^2]
+const double tMax = 5000.0;
+const double hMax = 150000.0;
+
+const int CpMaxInterval = 10.0; //intenionally delaying updates for time. 10 is 5 seconds.
 
 
 //3-DOF Equations of Motion
@@ -12,6 +17,9 @@ const double mu = 3.986004418e14;  // Gravitational parameter [m^3/s^2]
 //returns time derivatives of each state to be used in RK4 function
 State TrajectoryEOM(const State &X, double m, double Aref, double CL, double CD){
 
+
+
+     
     //Get state variables from state vector X
     double V = X.V;
     double Y = X.Y;
@@ -94,7 +102,12 @@ Trajectory CalculateTrajectory(const State &X0, double dt, double m,
     trajectory.h.push_back(X.h);
 
     // Repeat until the vehicle reaches ground level
-    while (X.h > 0.0){
+
+
+    int step = 0;
+    double CPmax = 0.0;
+    while ((X.h > 0.0 && t < tMax)){ //tmax check is to stop the vehicle from orbiting for a hella long time if aoa is too shallow
+        
 
         //Get freestream properties
         AtmosProperties freestream = getAtmosphere(X.h / 1000.0);
@@ -104,7 +117,10 @@ Trajectory CalculateTrajectory(const State &X0, double dt, double m,
 
 
         //Calculate CL, CD
-        double CPmax = calculate_CPmax(P_inf, T_inf, U_inf);
+        if (step % CpMaxInterval == 0) {
+            CPmax = calculate_CPmax(P_inf, T_inf, U_inf); 
+        }
+        step++;
         double CL;
         double CD;
 
@@ -122,6 +138,13 @@ Trajectory CalculateTrajectory(const State &X0, double dt, double m,
         // Compute one step of RK4 integration
         X = RK4(X, dt, m, Aref, CL, CD);
         t = t + dt;
+
+       
+        if (X.h > hMax) {                        
+            std::cout << "altitude too high (over 150km) at t = " << t << " s" << std::endl;
+            break;                                           
+        }
+
 
         // append velocity, flight path angle, and height at current time stamp
         trajectory.t.push_back(t);
