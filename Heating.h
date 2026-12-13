@@ -25,6 +25,5 @@ struct HeatingData {
 
 //runs fay riddell + sutton for heating (Fay for M>5, sutton from 1.2-5)
 //then applies ref temp method from class
-HeatingData GetHeating(const Trajectory & trajectory, double Rn, double deltaC, double x);
-
+HeatingData GetHeating(const Trajectory& trajectory, double Rn, double deltaC, double x, VehicleType vehicleType);
 

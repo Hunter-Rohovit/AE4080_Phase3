@@ -4,13 +4,16 @@
 #include <cmath>
 EquilFlow gas("E9");
 
+
+//declaring universals up front. i think adding const saves computing power
 const double Wm2_to_Wcm2 = 1e-4; //conversion factor
 const double kearth = 1.74153e-4; // for sutton graves, from slides, gives watts per meter squared
 const double hw = 1004.5 * 300.0;   // J/kg
 const double ReCrit = 5e5;
 const double Tw = 300;
 const double Rbar = 8314; //  j/kmol h 
-
+const double R_air_w = 287.05;// J/(kg*K) at cold wall 
+const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 110.4);  // Pa*s, sutherlands law
 
 static double suttonGraves(double rho_inf, double Vinf, double Rn) {
 	double qstag = kearth * sqrt(rho_inf / Rn) * pow(Vinf, 3);
@@ -26,9 +29,7 @@ static double getDuDx(double Rn, double p_e, double p_inf, double rho_e) {
 static double FayRiddell(double Pr_e, double rho_e, double mu_e,double h0, double p_e, double hw, double dudx) {
 	//eq 85
 
-	const double Tw = 300.0;// K, cold wall condition
-	const double R_air_w = 287.05;// J/(kg*K) at cold wall 
-	const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 110.4);  // Pa*s
+	
 	double rho_w = p_e / (R_air_w * Tw);
 	double q = 0.76*pow(Pr_e, -0.6) * pow(rho_e * mu_e, 0.4) * pow(rho_w * mu_w, 0.1) * sqrt(dudx) * (h0 - hw); //fay riddell per eq 85
 	//lewis term neglected 
@@ -136,12 +137,14 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC, double 
 }
 
 
-HeatingData GetHeating(const Trajectory& trajectory, double Rn, double deltaC, double x){
+HeatingData GetHeating(const Trajectory& trajectory, double Rn, double deltaC, double x,VehicleType vehicleType){
 	HeatingData result;
-	double theta = 3.141592 / 2 - deltaC;
-	double X1 = Rn * (1 - sin(deltaC));
-	double s = Rn * theta + (x - X1) / cos(deltaC);
+	double s = 1.039; //mm m for cone from data
+	if (vehicleType == VehicleType::Conoid) {
+		s = 1.01; // m from data
+	}
 
+		
 	for (int i = 0;i < trajectory.t.size();i++) {
 
 		//Find the values for V and alt_km

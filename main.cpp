@@ -10,10 +10,11 @@
 #include "Aerodynamics.h"
 #include "standardAtmosphere.h"
 #include "Heating.h"
+#include <format>
+
 
 const double PI = 3.14159265;
-
-
+const double MAXSKIPS = 4; // personal requirement, delete vehicles with a ton of skips 
 struct EntryConditions {
     double gamma;
     double V0;
@@ -45,10 +46,9 @@ void ExportTrajectory(const Trajectory& trajectory, const std::string& filename)
 
     std::ofstream file(filename);
 
-    file << "Time,Velocity,FlightPathAngle,Altitude\n";
-
+    file << "Time,Altitude,Velocity\n";
     for (size_t i = 0; i < trajectory.t.size(); i++) {
-        file << trajectory.t[i] << "," << trajectory.V[i] << "," << trajectory.Y[i] * 180.0 / PI << "," << trajectory.h[i] << "\n";
+        file << trajectory.t[i]<< "," <<trajectory.h[i] << "," << trajectory.V[i]  << "\n";
     }
 
     file.close();
@@ -58,6 +58,7 @@ void ExportTrajectory(const Trajectory& trajectory, const std::string& filename)
 void ExportHeating(const HeatingData& heatingData, const std::string& filename) {
     std::ofstream file(filename);
     file << "Time,q_stag_Wcm2,q_ref_Wcm2\n";
+
 
     for (int i = 0; i < heatingData.t.size(); i++) {
         file << heatingData.t[i] << "," << heatingData.qstag[i] << "," << heatingData.qref[i] << "\n";
@@ -70,40 +71,56 @@ void ExportHeating(const HeatingData& heatingData, const std::string& filename) 
 Trajectory LoadTrajectory(const std::string& filename) {
     //this function can read a trajectory. will be needed to reduce the number of runs we do
     Trajectory trajectory;
-    std::ifstream file(filename);
+    std::ifstream file(filename);//open file
 
-    std::string line;
-    std::getline(file, line);   // skip header
+    std::string line;//configure string which holds the info from the line
+    std::getline(file, line);//delete header 
 
     while (std::getline(file, line)) {
         if (line.empty()) continue;
 
         //pulls the row
         std::stringstream row(line);
-        //pulls the cell
+        //configure cell item
         std::string cell;
+
 
         //get each thing and then add it to trajectory
         std::getline(row, cell, ',');
         double time = std::stod(cell);
         trajectory.t.push_back(time);
 
+        
+
+        //baseline info does not record or need this
+        //std::getline(row, cell, ',');
+        //double Yval = std::stod(cell);
+        //trajectory.Y.push_back(Yval * PI / 180.0);//need to go to rads 
+
+        std::getline(row, cell, ',');
+        double height = std::stod(cell);
+        trajectory.h.push_back(height);  
+
         std::getline(row, cell, ',');
         double Vel = std::stod(cell);
         trajectory.V.push_back(Vel);
 
-        std::getline(row, cell, ',');
-        double Yval = std::stod(cell);
-        trajectory.Y.push_back(Yval * PI / 180.0);//need to go to rads 
 
-        std::getline(row, cell, ',');
-        double height = std::stod(cell);
-        trajectory.Y.push_back(height);
     }
 
     return trajectory;
 }
+int skipCounter(const Trajectory& trajectory) {
 
+    //check how many times a trajectory skips, used to discard trajectories that  dont skip enough on conids
+    int skips = 0;
+    for (int i = 1;i < trajectory.Y.size();i++) {
+        if (trajectory.Y[i] >= 0 && trajectory.Y[i - 1] < 0.0) {
+            skips++;
+        }
+    }
+    return skips;
+}
 
 void SweepTrajs(const std::vector<Vehicle>& vehicles, const std::string& outputFolder) {
 
@@ -112,12 +129,13 @@ void SweepTrajs(const std::vector<Vehicle>& vehicles, const std::string& outputF
 
     std::filesystem::create_directories(outputFolder);
    
-
+    int caseNumber = 0;
     for (const Vehicle& vehicle : vehicles) {
         for (double alpha_deg : vehicle.alphas_deg) {
 
             for (const EntryConditions& condition : TABLE1) {
-
+                caseNumber++;
+                 std::cout <<"Case number (of 90): "<< caseNumber << std::endl;
                 //process the filename, 2 steps so i can use a format that allows me to trim some info
                 std::string name = std::format("{}_gamma{}deg_V{:.4f}kms_alpha{:.1f}deg",
                     vehicle.name, (int)condition.gamma, condition.V0, alpha_deg);
@@ -125,9 +143,9 @@ void SweepTrajs(const std::vector<Vehicle>& vehicles, const std::string& outputF
 
                 //trajectory calculator
                 State X0 = { condition.V0 * 1000.0, condition.gamma * PI / 180.0, h0 };
-                Trajectory trajectory = CalculateTrajectory(X0, dt, vehicle.mass, vehicle.Aref,alpha_deg * PI / 180.0, vehicle.type);
-                
-                
+                Trajectory trajectory = CalculateTrajectory(X0, dt, vehicle.mass, vehicle.Aref, alpha_deg * PI / 180.0, vehicle.type);
+
+
                 //if the trajectory doesn't reach the ground (I added limits for time and if h>150km (that height means it will skip a long time) 
                 //then it abort. the idea is we want the capsule to return to earth in a timely manner and not bounce around LEO for a long time
                 //becuase presumably we care about accuracy in recovery 
@@ -136,7 +154,23 @@ void SweepTrajs(const std::vector<Vehicle>& vehicles, const std::string& outputF
                     continue;
                 }
 
-                //if the result reachees the ground, export
+                int skips = skipCounter(trajectory);
+                if (vehicle.type == VehicleType::Cone) {
+                    if (skips > 0) {
+                        std::cout << name << " cone skipped - does not meet requirement" << std::endl;
+                        continue;
+                    }
+                }
+                else if (skips == 0) {
+                    
+                    std::cout << name << " conoid did not skip - does not meet requirement" << std::endl;
+                    continue;
+                }
+                else if (skips > MAXSKIPS){
+                    std::cout << name << " coniod skipped more than four times, discarding" << std::endl;
+                    continue;
+                }   
+                //if the result reachees the ground and is valid, export
                 ExportTrajectory(trajectory, trajFile);
 
             }
