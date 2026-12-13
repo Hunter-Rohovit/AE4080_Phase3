@@ -4,7 +4,16 @@
 #include "Aerodynamics.h"
 #include <cmath>
 #include <stdexcept>
-EquilFlow gas("E9");
+#include <iostream>
+//Separate EquilFlow state for each calculation
+EquilFlow gasNormal("E9");   // Stagnation point normal shock
+EquilFlow gasOblique("E9");  // Reference location oblique shock
+EquilFlow gasTstar("E9");    // Edge/reference temperature composition
+
+//False reproduces the teammate's reset-to-zero behavior at each point.
+//True reuses the previous updated angle as the first override.
+static constexpr bool reusePreviousBeta = false;
+static double lastBeta = 0.0; // degrees; 0 requests the internal solver
 
 
 //declaring universals up front. i think adding const saves computing power
@@ -138,14 +147,15 @@ static double getStagHeating(const Trajectory& trajectory, double Rn, AtmosPrope
 
 	double q = 0;//at low mach, q  = 0
 	if (Mach > 5) {
-		gas.NormalShock(P_inf, T_inf, V);
 
-		double rho2 = gas.mix.rho;//kg/m3
-		double P2 = gas.mix.P;//pa
-		double h2 = gas.mix.h * 1000.0;//to j/kg
-		double U2 = gas.mix.U2;// m/s
-		double mu2 = gas.mix.mu; //pa s
-		double Pr2 = gas.mix.Pr;// prandtl
+		gasNormal.NormalShock(P_inf, T_inf, V);
+
+		double rho2 = gasNormal.mix.rho;//kg/m3
+		double P2 = gasNormal.mix.P;//pa
+		double h2 = gasNormal.mix.h * 1000.0;//to j/kg
+		double U2 = gasNormal.mix.U2;// m/s
+		double mu2 = gasNormal.mix.mu; //pa s
+		double Pr2 = gasNormal.mix.Pr;// prandtl
 
 		double h0 = h2 + 0.5 * U2 * U2;//from notes
 		double p_e = P2 + 0.5 * rho2 * U2 * U2;//stag P assuming low Velocity at point
@@ -162,8 +172,7 @@ static double getStagHeating(const Trajectory& trajectory, double Rn, AtmosPrope
 static double getTstar(double Te, double Me) {
 	double Tstar = Te * (1 + 0.032 * pow(Me, 2) + 0.58 * (Tw / Te - 1));
 		return Tstar;
-}
-
+};
 
 //Function for calculating heat flux using Reference Temperature Method
 //For M > 5, Equilflow library is used to find post shock properties
@@ -196,24 +205,61 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     ////////////////////////////////////////////////////////////////
 
     if (Mach > 5.0) {
-        //Use EquilFlow for chemically reacting gas
-        gas.ObliqueShock(atm.P, atm.T, V, deltaC * 180.0 / 3.1415926, 0.0);
 
-        //Get downstream edge properties
-        R_e = Rbar / gas.mix.MW; //J/kg-K
-        gamma = gas.mix.gamma;
-        U2 = gas.mix.U2; //m/s
-        rho2 = gas.mix.rho; //kg/m3
-        P2 = gas.mix.P; //Pa
-        h2 = gas.mix.h * 1000.0; //J/kg
-        Te = gas.mix.T; //K
-        Pr2 = gas.mix.Pr;
-        cp = gas.mix.Cp * 1000.0; //J/kg-K
+        //Use the altitude/Mach overload from the teammate's fix.
+        double alt_km = trajectory.h[i] / 1000.0;
+        double th = deltaC * 180.0 / 3.141592653589793;
+        double beta = reusePreviousBeta ? lastBeta : 0.0;
+
+        gasOblique.ObliqueShock(alt_km, Mach, th, beta);
+
+        //Use the current downstream density to update beta once.
+        //Retain the teammate's upstream atmospheric density convention.
+        double ratio = gasOblique.mix.rho / atm.rho;
+        double b = (ratio - 1.0) / std::tan(deltaC);
+        double disc = b*b - 4.0*ratio;
+
+        if (std::isfinite(ratio) && ratio > 1.0 &&
+            std::isfinite(disc) && disc >= 0.0 && b > 0.0) {
+
+            //Numerically stable form of the same weak-shock root.
+            double tanBeta = 2.0*ratio / (b + std::sqrt(disc));
+            double betaNew = std::atan(tanBeta) * 180.0 / 3.141592653589793;
+
+            if (std::isfinite(betaNew) && betaNew > th && betaNew < 90.0) {
+
+                gasOblique.ObliqueShock(alt_km, Mach, th, betaNew);
+
+                //Save only after the second shock call returns.
+                lastBeta = betaNew;
+            }
+            else {
+                std::cout << "WARNING: Invalid beta update at i = "
+                          << i << "; using initial shock state"
+                          << std::endl;
+            }
+        }
+        else {
+            std::cout << "WARNING: No real beta update at i = "
+                      << i << "; using initial shock state"
+                      << std::endl;
+        }
+
+        //Read the final evaluated post-shock state.
+        R_e = Rbar / gasOblique.mix.MW; //J/kg-K
+        gamma = gasOblique.mix.gamma;
+        U2 = gasOblique.mix.U2; //m/s
+        rho2 = gasOblique.mix.rho; //kg/m3
+        P2 = gasOblique.mix.P; //Pa
+        h2 = gasOblique.mix.h * 1000.0; //J/kg
+        Te = gasOblique.mix.T; //K
+        Pr2 = gasOblique.mix.Pr;
+        cp = gasOblique.mix.Cp * 1000.0; //J/kg-K
     }
     else if (Mach > 1.0) {
 
         //Use CPG oblique shock relations
-        ObliqueShockCPG shock = getObliqueShockCPG(atm, Mach, deltaC * 180.0 / 3.1415926);
+		ObliqueShockCPG shock = getObliqueShockCPG(atm, Mach, deltaC * 180.0 / 3.1415926);
 
         //Cut off heating if no attached shock solution exists
         if (!std::isfinite(shock.beta_CPG)) {
@@ -232,10 +278,10 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         Te = shock.T2_CPG; //K
 
         //Use EquilFlow to obtain edge transport properties
-        gas.Composition(1, Te, P2);
+		gasTstar.Composition(1, Te, P2);
 
-        double mu2 = gas.mix.mu;
-        double kf2 = gas.mix.kf;
+        double mu2 = gasTstar.mix.mu;
+        double kf2 = gasTstar.mix.kf;
 
         //Calculate edge Prandtl number assuming CPG
         Pr2 = mu2 * cp / kf2;
@@ -258,10 +304,10 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     double Tstar = getTstar(Te, Me);
 
     //Use EquilFlow to get reference transport properties
-    gas.Composition(1, Tstar, P2);
+	gasTstar.Composition(1, Tstar, P2);
 
-    double kf_star = gas.mix.kf;
-    double mu_star = gas.mix.mu;
+    double kf_star = gasTstar.mix.kf;
+    double mu_star = gasTstar.mix.mu;
 
     //Calculate reference density and specific heat
     double rho_star;
@@ -272,8 +318,8 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         cp_star = cp;
     }
     else {
-        rho_star = gas.mix.rho;
-        cp_star = gas.mix.Cp * 1000.0;
+        rho_star = gasTstar.mix.rho;
+        cp_star = gasTstar.mix.Cp * 1000.0;
     }
 
     //Calculate reference Reynolds and Prandtl numbers
@@ -317,6 +363,9 @@ HeatingData GetHeating(const Trajectory& trajectory, double Rn,
                        double deltaC, double x, VehicleType vehicleType){
 
     HeatingData result{};
+
+	//Reset previous wave angle for each trajectory
+	lastBeta = 0.0;
 
     //Calculate surface running length
     double s = getRunningLength(x, vehicleType);

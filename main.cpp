@@ -188,6 +188,8 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
     for (const auto& traj : std::filesystem::directory_iterator(folder)) {
         std::string path = traj.path().string();
         std::string name = traj.path().stem().string();
+
+        std::cout << "\nStarting case: " << name << std::endl;
         //std::cout << "Found file: " << name << std::endl; //debug 
 
         //i dont actually save gamma, alpha, v0, etc so we have to get them from the file name

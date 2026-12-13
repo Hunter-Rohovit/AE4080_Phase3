@@ -33,7 +33,7 @@ using namespace std;
 		vector<double> NormalShock(double altitude, double Mach);
 		vector<double> NormalShock(double pressure, double temperature, double U1);
 		vector<double> ObliqueShock(double altitude, double Mach, double theta, double Beta_override = 0);
-		vector<double> ObliqueShock(double pressure, double temperature, double U1, double theta, double Beta_override = 0);
+		//vector<double> ObliqueShock(double pressure, double temperature, double U1, double theta, double Beta_override = 0);
 		vector<double> AeroSphereCone(double eps, double delta, double rn, double rb, double AoA);
 		vector<double> StagFayRiddell(double T, double P, double U, double rnose, int wall);
 		void AeroEllipsoid(double eps, double AoA);//input angle of attack in degrees
