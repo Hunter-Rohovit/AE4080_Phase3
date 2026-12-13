@@ -8,9 +8,8 @@
 #include <filesystem>
 #include "trajectory.h"
 #include "Aerodynamics.h"
-#include "standardAtmosphere.h"
 #include "Heating.h"
-#include <format>
+#include <cstdio>
 
 
 const double PI = 3.14159265;
@@ -84,13 +83,10 @@ Trajectory LoadTrajectory(const std::string& filename) {
         //configure cell item
         std::string cell;
 
-
         //get each thing and then add it to trajectory
         std::getline(row, cell, ',');
         double time = std::stod(cell);
         trajectory.t.push_back(time);
-
-        
 
         //baseline info does not record or need this
         //std::getline(row, cell, ',');
@@ -137,8 +133,14 @@ void SweepTrajs(const std::vector<Vehicle>& vehicles, const std::string& outputF
                 caseNumber++;
                  std::cout <<"Case number (of 90): "<< caseNumber << std::endl;
                 //process the filename, 2 steps so i can use a format that allows me to trim some info
-                std::string name = std::format("{}_gamma{}deg_V{:.4f}kms_alpha{:.1f}deg",
-                    vehicle.name, (int)condition.gamma, condition.V0, alpha_deg);
+                //Generate filename using stringstream
+                std::ostringstream filename;
+
+                filename << vehicle.name << "_gamma" << (int)condition.gamma << "deg"
+                        << "_V" << std::fixed << std::setprecision(4) << condition.V0 << "kms"
+                        << "_alpha" << std::setprecision(1) << alpha_deg << "deg";
+
+                std::string name = filename.str();
                 std::string trajFile = outputFolder + "/" + name + "_trajectory.csv";
 
                 //trajectory calculator
@@ -216,6 +218,10 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
 
         //run heating code. this will take a while sadly.
         HeatingData HeatData = GetHeating(trajectory, Rn, deltaC, x, type);
+
+        //Export heating data for each trajectory
+        std::string heatFile = outputFolder + "/" + name + "_heating.csv";
+        ExportHeating(HeatData, heatFile);
         
         //pull peak values and loads
         double qmax_stag = HeatData.qmax_stag;
