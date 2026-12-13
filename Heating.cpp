@@ -12,14 +12,16 @@ const double hw = 1004.5 * 300.0;   // J/kg
 const double ReCrit = 5e5;
 const double Tw = 300;
 const double Rbar = 8314; //  j/kmol h 
+<<<<<<< HEAD
 const double R_air_w = 287.05;// J/(kg*K) at cold wall 
 const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 110.4);  // Pa*s, sutherlands law
+=======
+>>>>>>> 7ca8256611fc966a02d620629cac94859a5c6e27
 
 static double suttonGraves(double rho_inf, double Vinf, double Rn) {
 	double qstag = kearth * sqrt(rho_inf / Rn) * pow(Vinf, 3);
 	return qstag;
 }
-
 
 static double getDuDx(double Rn, double p_e, double p_inf, double rho_e) {
 	double dudx = (1 / Rn) * sqrt(2.0 * (p_e - p_inf) /rho_e); //Eq 87
@@ -28,8 +30,14 @@ static double getDuDx(double Rn, double p_e, double p_inf, double rho_e) {
 
 static double FayRiddell(double Pr_e, double rho_e, double mu_e,double h0, double p_e, double hw, double dudx) {
 	//eq 85
+<<<<<<< HEAD
 
 	
+=======
+	const double Tw = 300.0;// K, cold wall condition
+	const double R_air_w = 287.05;// J/(kg*K) at cold wall 
+	const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 110.4);  // Pa*s
+>>>>>>> 7ca8256611fc966a02d620629cac94859a5c6e27
 	double rho_w = p_e / (R_air_w * Tw);
 	double q = 0.76*pow(Pr_e, -0.6) * pow(rho_e * mu_e, 0.4) * pow(rho_w * mu_w, 0.1) * sqrt(dudx) * (h0 - hw); //fay riddell per eq 85
 	//lewis term neglected 
@@ -44,7 +52,6 @@ static double getStagHeating(const Trajectory& trajectory, double Rn, AtmosPrope
 	double P_inf = atm.P;//pa
 	double rho_inf = atm.rho;//kg/m3
 	double Mach = V / atm.a;//machnumber
-
 
 	double q = 0;//at low mach, q  = 0
 	if (Mach > 5) {
@@ -74,7 +81,7 @@ static double getTstar(double Te, double Me) {
 	double Tstar = Te * (1 + 0.032 * pow(Me, 2) + 0.58 * (Tw / Te - 1));
 		return Tstar;
 }
-static double getRefHeating(const Trajectory& trajectory, double deltaC, double x, AtmosProperties atm, int i) {
+static double getRefHeating(const Trajectory& trajectory, double deltaC, double s, AtmosProperties atm, int i) {
 	
 	double V = trajectory.V[i];//m/s
 	double alt_km = trajectory.h[i] / 1000.0; // km, ALTITUDE, h is confusing me lol
@@ -106,7 +113,7 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC, double 
 		double rho_star = gas.mix.rho;
 
 		double cp_star = gas.mix.Cp * 1000; // needs unit converstion to joules
-		double Re_star_x = rho_star * U2 * x / mu_star;
+		double Re_star_x = rho_star * U2 * s / mu_star;
 		double Pr_star = mu_star * cp_star / kf_star;
 
 		double mf = 0;
@@ -127,11 +134,11 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC, double 
 		double Hr = h2 + r * pow(U2, 2) / 2.0;
 		qrefx = rho2 * U2 * C_h * (Hr - hw);
 	}
+	
 	else{
 		qrefx = 0; //Cutting off at mach 5 for first attempt, will attempt to justify.
 		// if we cant justify it, then I will have to add CPG shock logic here.
 	}
-
 
 		return qrefx;
 }
