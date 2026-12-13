@@ -9,7 +9,7 @@ const double mu = 3.986004418e14;  // Gravitational parameter [m^3/s^2]
 const double tMax = 5000.0;
 const double hMax = 150000.0;
 
-const int CpMaxInterval = 1.0; //intenionally delaying updates for time. 10 is 5 seconds. 2 is 1 second. etc.
+const int CpMaxInterval = 20.0; //intenionally delaying updates for time. 10 is 5 seconds
 
 
 //3-DOF Equations of Motion
@@ -123,15 +123,23 @@ Trajectory CalculateTrajectory(const State &X0, double dt, double m,
         double CD;
 
         //Calculate CL and CD bsed on what vehicle is being used
-        switch(vehicle){
+        switch (vehicle) {
         case VehicleType::Cone:
             CL = calculate_Cone_CL(CPmax, alpha);
             CD = calculate_Cone_CD(CPmax, alpha);
+            if (CL / CD > 0.15) {
+                std::cout << "L over D error, cone not ballistic" << t << " s" << std::endl;
+                return trajectory;
+            }
             break;
 
         case VehicleType::Conoid:
             CL = calculate_Conoid_CL(CPmax, alpha);
             CD = calculate_Conoid_CD(CPmax, alpha);
+            if (CL / CD <0.3) {
+                std::cout << "L over D error, conoid not skipping" << t << " s" << std::endl;
+                return trajectory;
+            }
             break;}
 
         // Compute one step of RK4 integration

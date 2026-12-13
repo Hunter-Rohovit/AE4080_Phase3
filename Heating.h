@@ -8,13 +8,13 @@
 
 
 struct HeatingData {
-    std::vector<double> t;   // time, seconds
-    std::vector<double> qstag;   // W/cm^2
-    std::vector<double> qref;   // W/cm^2
-    double qmax_stag = 0.0;      // W/cm^2
-    double qload_stag = 0.0;   // J/cm^2
-    double qmax_ref = 0.0;      // W/cm^2
-    double qload_ref = 0.0;   // J/cm^2
+    std::vector<double> t;// time, seconds
+    std::vector<double> qstag;// W/cm^2
+    std::vector<double> qref;// W/cm^2
+    double qmax_stag = 0.0;// W/cm^2
+    double qload_stag = 0.0;// J/cm^2
+    double qmax_ref = 0.0; // W/cm^2
+    double qload_ref = 0.0;// J/cm^2
 };
 
 

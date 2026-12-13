@@ -12,11 +12,9 @@ const double hw = 1004.5 * 300.0;   // J/kg
 const double ReCrit = 5e5;
 const double Tw = 300;
 const double Rbar = 8314; //  j/kmol h 
-<<<<<<< HEAD
 const double R_air_w = 287.05;// J/(kg*K) at cold wall 
 const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 110.4);  // Pa*s, sutherlands law
-=======
->>>>>>> 7ca8256611fc966a02d620629cac94859a5c6e27
+const int modulo = 10;
 
 static double suttonGraves(double rho_inf, double Vinf, double Rn) {
 	double qstag = kearth * sqrt(rho_inf / Rn) * pow(Vinf, 3);
@@ -30,14 +28,6 @@ static double getDuDx(double Rn, double p_e, double p_inf, double rho_e) {
 
 static double FayRiddell(double Pr_e, double rho_e, double mu_e,double h0, double p_e, double hw, double dudx) {
 	//eq 85
-<<<<<<< HEAD
-
-	
-=======
-	const double Tw = 300.0;// K, cold wall condition
-	const double R_air_w = 287.05;// J/(kg*K) at cold wall 
-	const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 110.4);  // Pa*s
->>>>>>> 7ca8256611fc966a02d620629cac94859a5c6e27
 	double rho_w = p_e / (R_air_w * Tw);
 	double q = 0.76*pow(Pr_e, -0.6) * pow(rho_e * mu_e, 0.4) * pow(rho_w * mu_w, 0.1) * sqrt(dudx) * (h0 - hw); //fay riddell per eq 85
 	//lewis term neglected 
@@ -55,7 +45,8 @@ static double getStagHeating(const Trajectory& trajectory, double Rn, AtmosPrope
 
 	double q = 0;//at low mach, q  = 0
 	if (Mach > 5) {
-		gas.NormalShock(P_inf, T_inf, V);
+
+		gas.NormalShock(P_inf, T_inf, V);//only recalculates shock every few steps for speed. adjust modulo variable up top
 
 		double rho2 = gas.mix.rho;//kg/m3
 		double P2 = gas.mix.P;//pa
@@ -69,6 +60,7 @@ static double getStagHeating(const Trajectory& trajectory, double Rn, AtmosPrope
 
 
 		double dudx = getDuDx(Rn, p_e, P_inf, rho2);
+
 		q = FayRiddell(Pr2, rho2, mu2, h0, p_e, hw, dudx);
 	}
 	else if(Mach >1.2) {
@@ -88,6 +80,7 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC, double 
 	double Mach = V / atm.a;//machnumber
 	double qrefx = 0;
 	if (Mach > 5.0) {
+		
 		gas.ObliqueShock(atm.P, atm.T, V, deltaC * 180.0 / 3.1415926, 0.0); 
 		
 		double R_e = Rbar / gas.mix.MW;//  j/kg k
@@ -164,12 +157,18 @@ HeatingData GetHeating(const Trajectory& trajectory, double Rn, double deltaC, d
 
 		double T_inf = atm.T;//k
 		double P_inf = atm.P;//pa
-
+		double qstag_i = 0;
+		double qref_i = 0;
 		//get stagnation point
-		double qstag_i = getStagHeating(trajectory, Rn, atm, i);
-
+		if (i % modulo == 0)
+			qstag_i = getStagHeating(trajectory, Rn, atm, i);
+		else
+			qstag_i = result.qstag[i - 1]*10000;
 		//get temp from ref method
-		double qref_i = getRefHeating(trajectory, deltaC, s, atm, i);
+		if (i % modulo == 0)
+			qref_i = getRefHeating(trajectory, deltaC, s, atm, i);
+		else
+			qref_i = result.qref[i - 1]*10000;
 
 		//update my lists
 		result.t.push_back(trajectory.t[i]);
@@ -189,8 +188,8 @@ HeatingData GetHeating(const Trajectory& trajectory, double Rn, double deltaC, d
 
 		//integrate the loads 
 		double dt = result.t[i] - result.t[i - 1];
-		result.qload_stag += dt * (result.qstag[i]);
-		result.qload_ref += dt * (result.qref[i]);
+		result.qload_stag += dt/2 * (result.qstag[i]+result.qstag[i-1]);
+		result.qload_ref += dt/2 * (result.qref[i]+ result.qref[i-1]);
 		}
 	}
 		

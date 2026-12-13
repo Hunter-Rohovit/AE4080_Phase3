@@ -177,8 +177,63 @@ void SweepTrajs(const std::vector<Vehicle>& vehicles, const std::string& outputF
         }
     }
 }
+void SweepHeating(const std::string& outputFolder, const std::string& folder) {
+    std::filesystem::create_directories(outputFolder);
+    std::ofstream summary(outputFolder + "/heating_summary.csv");
+    summary << "Case,Vehicle,Gamma_deg,V0_kms,Alpha_deg,qmax_stag_Wcm2,qload_stag_Jcm2,qmax_ref_Wcm2,qload_ref_Jcm2\n";
 
 
+    for (const auto& traj : std::filesystem::directory_iterator(folder)) {
+        std::string path = traj.path().string();
+        std::string name = traj.path().stem().string();
+        //std::cout << "Found file: " << name << std::endl; //debug 
+
+        //i dont actually save gamma, alpha, v0, etc so we have to get them from the file name
+        //this did mean renaming the baseline files to match this format
+        char vehicleName[10];
+        int gamma_deg;
+        double alpha_deg;
+        double V0;
+        sscanf_s(name.c_str(), "%31[^_]_gamma%ddeg_V%lfkms_alpha%lfdeg",vehicleName, (unsigned)sizeof(vehicleName),&gamma_deg, &V0, &alpha_deg);
+        //wanted to use sscanf, was forced to use the _s version by visual studio
+
+
+        const Trajectory trajectory = LoadTrajectory(path);//pulls data from CSV and turns it into a trajectory
+        
+        double x = 0.875;
+        double Rn;
+        double deltaC;
+        std::string vehicle_tostring = vehicleName;
+
+        //get vehicle type out from the heading
+        VehicleType type;
+        if (vehicle_tostring == "cone") {
+            type = VehicleType::Cone;   Rn = 0.1; deltaC = 40.6 * 3.14159265 / 180.0;
+        }
+        else {
+            type = VehicleType::Conoid; Rn = 1.5; deltaC = 30.0 * 3.14159265 / 180.0;
+        }
+
+        //run heating code. this will take a while sadly.
+        HeatingData HeatData = GetHeating(trajectory, Rn, deltaC, x, type);
+        
+        //pull peak values and loads
+        double qmax_stag = HeatData.qmax_stag;
+        double qload_stag = HeatData.qload_stag;
+        double qmax_ref = HeatData.qmax_ref;
+        double qload_ref = HeatData.qload_ref;
+
+        //pull data
+        std::vector<double> qstag = HeatData.qstag;
+        std::vector<double> qref = HeatData.qref;
+
+        //try to get the data into a file for processing
+        summary << name << "," << vehicle_tostring << "," << gamma_deg << "," << V0 << "," << alpha_deg << ","<< HeatData.qmax_stag << "," << HeatData.qload_stag << ","<< HeatData.qmax_ref << "," << HeatData.qload_ref << "\n";
+        //printing statments:
+        std::cout<<"\n" << vehicle_tostring << " --- gamma = " << gamma_deg << " --- alpha = " << alpha_deg << "\n qmax STAG : " << HeatData.qmax_stag << "       Qload STAG : " << HeatData.qload_stag << "\nQmax REF : "
+        << HeatData.qmax_ref << "    Qload REF:  " << HeatData.qload_ref << std::endl;
+    }
+}
 
 
 
@@ -200,6 +255,7 @@ int main() {
           { 12.0, 15.0, 18.0, 21.0, 24.0 } }
     };
 
-    SweepTrajs(vehicles, "sweep_trajectories");
+    //SweepTrajs(vehicles, "sweep_trajectories");
+    SweepHeating("HeatingDataFolder", "sweep_trajectories");
 
 }
