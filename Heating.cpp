@@ -190,9 +190,9 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     if (Mach > 5.0) {
         
         double alt_km = trajectory.h[i] / 1000.0;
-        double th = deltaC * 180.0 / 3.141592653589793;
+        double deltaCRAD = deltaC * 180.0 / 3.141592653589793;
 
-        gasOblique.ObliqueShock(alt_km, Mach, th, lastBeta);
+        gasOblique.ObliqueShock(alt_km, Mach, deltaCRAD, lastBeta);
 
 
         double ratio = gasOblique.mix.rho / atm.rho;
@@ -203,9 +203,9 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         if (!std::isnan(tanBeta)) {
 
 
-            lastBeta = atan(tanBeta) * 180.0 / 3.14159265;
+            lastBeta = atan(tanBeta) * 180.0 / 3.14159265 -1;
 
-            gasOblique.ObliqueShock(alt_km, Mach, th, lastBeta);
+            gasOblique.ObliqueShock(alt_km, Mach, deltaCRAD, lastBeta);
 
             rho2 = gasOblique.mix.rho;
 
@@ -342,8 +342,8 @@ HeatingData GetHeating(const Trajectory& trajectory, double Rn,
     double s = getRunningLength(x, vehicleType);
 
     for(int i = 0; i < trajectory.t.size(); i++){
-        lastBeta = 0;
-        //std::cout << i << endl;
+        
+        std::cout << i << endl;
         //Get freestream atmospheric properties
         double alt_km = trajectory.h[i] / 1000.0;
         AtmosProperties atm = getAtmosphere(alt_km);

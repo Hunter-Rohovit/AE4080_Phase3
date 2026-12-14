@@ -200,6 +200,7 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
 
 
         const Trajectory trajectory = LoadTrajectory(path);//pulls data from CSV and turns it into a trajectory
+        double tflight = trajectory.t.size() / 2.0;
         
         double x = 0.875;
         double Rn;
@@ -213,13 +214,19 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
             type = VehicleType::Cone;   Rn = 0.1; deltaC = 40.6 * 3.14159265 / 180.0;
             if (alpha_deg != 0)
                 continue;
+            else if (gamma_deg > -5)
+                continue;
+            else if (gamma_deg == -10)
+                continue;
         }
         else {
             type = VehicleType::Conoid; Rn = 1.5; deltaC = 30.0 * 3.14159265 / 180.0;
             if (alpha_deg != 18)
                 continue;
         }
+        std::cout << name<< ": " << tflight << std::endl;
 
+        //continue;
         //run heating code. this will take a while sadly.
         HeatingData HeatData = GetHeating(trajectory, Rn, deltaC, x, type);
 
