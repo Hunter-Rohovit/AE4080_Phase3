@@ -17,7 +17,6 @@ static double lastBeta = 0.0;
 const double Wm2_to_Wcm2 = 1e-4; //conversion factor
 const double kearth = 1.74153e-4; // for sutton graves, from slides, gives watts per meter squared
 const double hw = 1004.5 * 300.0;   // J/kg
-const double ReCrit = 5e5;
 const double Tw = 300;
 const double Rbar = 8314; //  j/kmol h 
 const double R_air_w = 287.05;// J/(kg*K) at cold wall 
@@ -203,7 +202,7 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         if (!std::isnan(tanBeta)) {
 
 
-            lastBeta = atan(tanBeta) * 180.0 / 3.14159265 -1;
+            lastBeta = atan(tanBeta) * 180.0 / 3.14159265 -1.0;
 
             gasOblique.ObliqueShock(alt_km, Mach, deltaCRAD, lastBeta);
 
@@ -295,22 +294,21 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     double r = 0;
     double C_h = 0;
 
+    //Calculate transition Reynolds number
+    double ReCrit = pow(10.0, 6.421 * exp(1.209e-4 * pow(Me, 2.641)));
+
     //Turbulent boundary layer
     if (Re_star_x > ReCrit) {
         mf = sqrt(2);
         r = pow(Pr2, 1.0 / 3.0);
-
-        C_h = 0.0296 / pow(Re_star_x, 0.2)
-              * pow(Pr_star, -2.0 / 3.0) * mf;
+        C_h = 0.0296 / pow(Re_star_x, 0.2)* pow(Pr_star, -2.0 / 3.0) * mf;
     }
 
     //Laminar boundary layer
     else {
         mf = sqrt(3);
         r = sqrt(Pr2);
-
-        C_h = 0.332 / sqrt(Re_star_x)
-              * pow(Pr_star, -2.0 / 3.0) * mf;
+        C_h = 0.332 / sqrt(Re_star_x)* pow(Pr_star, -2.0 / 3.0) * mf;
     }
 
     //Calculate recovery enthalpy

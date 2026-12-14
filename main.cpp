@@ -258,22 +258,33 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
         double deltaC;
         std::string vehicle_tostring = vehicleName;
 
-        //get vehicle type out from the heading
+        //Only run baseline flight path angle
+        if (gamma_deg != -5)
+            continue;
+
+        //Get vehicle type and geometry
         VehicleType type;
+
         if (vehicle_tostring == "cone") {
-            continue;//configured like this to help me finish sizing
-            type = VehicleType::Cone;   Rn = 0.1; deltaC = 40.6 * 3.14159265 / 180.0;
-            if (alpha_deg != 0)
+
+            if (alpha_deg != 0.0)
                 continue;
-            else if (gamma_deg > -5)
+
+            type = VehicleType::Cone;
+            Rn = 0.1;
+            deltaC = 40.6 * PI / 180.0;
+        }
+        else if (vehicle_tostring == "conoid") {
+
+            if (alpha_deg != 18.0)
                 continue;
-            else if (gamma_deg == -10)
-                continue;
+
+            type = VehicleType::Conoid;
+            Rn = 1.5;
+            deltaC = 30.0 * PI / 180.0;
         }
         else {
-            type = VehicleType::Conoid; Rn = 1.5; deltaC = 30.0 * 3.14159265 / 180.0;
-            if (alpha_deg != 18)
-                continue;
+            continue;
         }
         std::cout << name<< ": " << tflight << std::endl;
 
@@ -325,12 +336,12 @@ int main() {
     double deltaC = 30.0 * PI / 180.0;    // rad, deflection angle
     std::vector<Vehicle> vehicles = {
         { "cone",   VehicleType::Cone,   500.0, PI * a * b,
-          { 0.0, 2.0, 4.0, 5.0 } },
+          { 0.0, 1.0, 2.0, 3.0, 4.0, 5.0 } },
         { "conoid", VehicleType::Conoid, 500.0, (4.0 / 3.0) * SF * SF * pow((1.123812 / cos(deltaC)), 3),
-          { 12.0, 15.0, 18.0, 21.0, 24.0 } }
+          { 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0 } }
     };
 
     //SweepTrajs(vehicles, "sweep_trajectories");
-    SweepHeating("HeatingDataFolder", "sweep_trajectories");
+    SweepHeating("BaselineHeatingData", "sweep_trajectories_baseline");
 
 }
