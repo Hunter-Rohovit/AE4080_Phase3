@@ -10,7 +10,8 @@
 #include "Aerodynamics.h"
 #include "Heating.h"
 #include <cstdio>
-
+#include <stdexcept>
+#include "standardAtmosphere.h"
 
 const double PI = 3.14159265;
 const double MAXSKIPS = 4; // personal requirement, delete vehicles with a ton of skips 
@@ -65,6 +66,56 @@ void ExportHeating(const HeatingData& heatingData, const std::string& filename) 
     file.close();
 
     std::cout << "Case" << filename << " exported to folder" << std::endl;
+}
+
+//Export trajectory and heating data in PESST short format
+void ExportPESST(const Trajectory& trajectory,const HeatingData& heatingData,const std::string& filename,bool stagnation) {
+
+    const auto& heatFlux = stagnation ? heatingData.qstag : heatingData.qref;
+    size_t n = trajectory.t.size();
+
+    std::ofstream file(filename);
+
+    if (!file.is_open()) {
+        throw std::runtime_error("Could not open " + filename);
+    }
+
+    file << "Time(s)     rho(kg/m3)    Pe (N/m2)    " << "V (m/s)     qdot(W/m2)        J (J/m2)\n";
+
+    double J = 0.0;
+    double q_prev = 0.0;
+
+    for (size_t i = 0; i < n; i++) {
+
+        double t = trajectory.t[i];
+        double V = trajectory.V[i];
+        double alt_km = trajectory.h[i] / 1000.0;
+
+        //Get freestream atmospheric properties
+        AtmosProperties atm = getAtmosphere(alt_km);
+
+        double rho = atm.rho;
+        double P = atm.P;
+
+        //Convert heat flux from W/cm^2 to W/m^2
+        double q = heatFlux[i] * 1e4;
+
+        //Integrate cumulative heat load (J/m^2)
+        if (i > 0) {
+            double dt = t - trajectory.t[i - 1];
+            J += 0.5 * (q + q_prev) * dt;}
+
+        //Write PESST formatted data
+        file << std::fixed << std::setprecision(4)<< std::setw(12) << t << "  "
+             << std::scientific << std::setprecision(6)<< std::setw(14) << rho << "  "
+             << std::setw(14) << P << "  "<< std::fixed << std::setprecision(2) << std::setw(12) << V << "  "
+             << std::scientific << std::setprecision(6)<< std::setw(14) << q << "  "<< std::setw(14) << J << "\n";
+        q_prev = q;
+    }
+
+    file.close();
+
+    std::cout << filename << " exported." << std::endl;
 }
 
 Trajectory LoadTrajectory(const std::string& filename) {
@@ -233,6 +284,12 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
         //Export heating data for each trajectory
         std::string heatFile = outputFolder + "/" + name + "_heating.csv";
         ExportHeating(HeatData, heatFile);
+
+        //Export stagnation heating for PESST
+        ExportPESST(trajectory, HeatData, outputFolder + "/" + name + "_PESST_stag.txt", true);
+
+        //Export reference temperature heating for PESST
+        ExportPESST(trajectory,HeatData,outputFolder + "/" + name + "_PESST_ref.txt",false);
         
         //pull peak values and loads
         double qmax_stag = HeatData.qmax_stag;
@@ -246,7 +303,7 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
 
         //try to get the data into a file for processing
         summary << name << "," << vehicle_tostring << "," << gamma_deg << "," << V0 << "," << alpha_deg << ","<< HeatData.qmax_stag << "," << HeatData.qload_stag << ","<< HeatData.qmax_ref << "," << HeatData.qload_ref << "\n";
-       summary.flush();
+        summary.flush();
         //printing statments:
         std::cout<<"\n" << vehicle_tostring << " --- gamma = " << gamma_deg << " --- alpha = " << alpha_deg << "\n qmax STAG : " << HeatData.qmax_stag << "       Qload STAG : " << HeatData.qload_stag << "\nQmax REF : "
         << HeatData.qmax_ref << "    Qload REF:  " << HeatData.qload_ref << std::endl;
