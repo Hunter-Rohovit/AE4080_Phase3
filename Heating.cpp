@@ -5,15 +5,12 @@
 #include <cmath>
 #include <stdexcept>
 #include <iostream>
-//Separate EquilFlow state for each calculation
-EquilFlow gasNormal("E9");   // Stagnation point normal shock
-EquilFlow gasOblique("E9");  // Reference location oblique shock
-EquilFlow gasTstar("E9");    // Edge/reference temperature composition
 
-//False reproduces the teammate's reset-to-zero behavior at each point.
-//True reuses the previous updated angle as the first override.
-static constexpr bool reusePreviousBeta = false;
-static double lastBeta = 0.0; // degrees; 0 requests the internal solver
+EquilFlow gasNormal("E9"); 
+EquilFlow gasOblique("E9");
+EquilFlow gasTstar("E9");  
+
+static double lastBeta = 0.0;
 
 
 //declaring universals up front. i think adding const saves computing power
@@ -26,13 +23,10 @@ const double Rbar = 8314; //  j/kmol h
 const double R_air_w = 287.05;// J/(kg*K) at cold wall 
 const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 110.4);  // Pa*s, sutherlands law
 
+
 //Number of time steps between heating calculations
 const int modulo = 10;
 
-
-////////////////////////////////////////////////////////////////
-//Elliptic Cone Nodal Data
-//Axial coordinates (m)
 const double cone_x[] = {
     0.151900, 0.224541, 0.297180, 0.369818,
     0.442456, 0.515095, 0.587733, 0.660372,
@@ -51,9 +45,7 @@ const double cone_s[] = {
     1.91343, 2.00910, 2.10480
 };
 
-////////////////////////////////////////////////////////////////
-//Bi-Parabolic Conoid Nodal Data
-//Axial coordinates (m)
+
 const double conoid_x[] = {
     0.000000, 0.083333, 0.166667, 0.250000,
     0.333333, 0.416667, 0.500000, 0.583333,
@@ -82,7 +74,7 @@ static double getRunningLength(double x, VehicleType vehicleType){
     int N;
     double s_nose = 0.0;
 
-    //Select nodal data based on vehicle type
+    //get data based on the type of vehicle
     if(vehicleType == VehicleType::Cone){
         x_data = cone_x;
         s_data = cone_s;
@@ -110,11 +102,6 @@ static double getRunningLength(double x, VehicleType vehicleType){
     //Return NaN if x is outside nodal data
     return NAN;
 }
-
-/////////////////////////////////////////////////
-/////////////////////////////////////////////////
-/////////////////////////////////////////////////
-// FUNCTIONS TO CALCULATE HEATING 
 
 //Sutton Graves Stagnation Point Heating
 static double suttonGraves(double rho_inf, double Vinf, double Rn) {
@@ -200,50 +187,30 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     //Determine if CPG assumption is being used
     bool CPG = Mach <= 5.0;
 
-    ////////////////////////////////////////////////////////////////
-    //Calculate Post Shock Properties
-    ////////////////////////////////////////////////////////////////
-
     if (Mach > 5.0) {
-
-        //Use the altitude/Mach overload from the teammate's fix.
+        
         double alt_km = trajectory.h[i] / 1000.0;
         double th = deltaC * 180.0 / 3.141592653589793;
-        double beta = reusePreviousBeta ? lastBeta : 0.0;
 
-        gasOblique.ObliqueShock(alt_km, Mach, th, beta);
+        gasOblique.ObliqueShock(alt_km, Mach, th, lastBeta);
 
-        //Use the current downstream density to update beta once.
-        //Retain the teammate's upstream atmospheric density convention.
+
         double ratio = gasOblique.mix.rho / atm.rho;
-        double b = (ratio - 1.0) / std::tan(deltaC);
-        double disc = b*b - 4.0*ratio;
+        double rho1 = atm.rho; 
+        rho2 = gasOblique.mix.rho;   
+        double tanBeta = 0.5 * ((1.0 / tan(deltaC)) * (ratio - 1.0) - sqrt(pow((1.0 / tan(deltaC)) * (1.0 - ratio), 2) - 4.0 * ratio));
 
-        if (std::isfinite(ratio) && ratio > 1.0 &&
-            std::isfinite(disc) && disc >= 0.0 && b > 0.0) {
+        if (!std::isnan(tanBeta)) {
 
-            //Numerically stable form of the same weak-shock root.
-            double tanBeta = 2.0*ratio / (b + std::sqrt(disc));
-            double betaNew = std::atan(tanBeta) * 180.0 / 3.141592653589793;
 
-            if (std::isfinite(betaNew) && betaNew > th && betaNew < 90.0) {
+            lastBeta = atan(tanBeta) * 180.0 / 3.14159265;
 
-                gasOblique.ObliqueShock(alt_km, Mach, th, betaNew);
+            gasOblique.ObliqueShock(alt_km, Mach, th, lastBeta);
 
-                //Save only after the second shock call returns.
-                lastBeta = betaNew;
-            }
-            else {
-                std::cout << "WARNING: Invalid beta update at i = "
-                          << i << "; using initial shock state"
-                          << std::endl;
-            }
+            rho2 = gasOblique.mix.rho;
+
         }
-        else {
-            std::cout << "WARNING: No real beta update at i = "
-                      << i << "; using initial shock state"
-                      << std::endl;
-        }
+
 
         //Read the final evaluated post-shock state.
         R_e = Rbar / gasOblique.mix.MW; //J/kg-K
@@ -253,7 +220,7 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         P2 = gasOblique.mix.P; //Pa
         h2 = gasOblique.mix.h * 1000.0; //J/kg
         Te = gasOblique.mix.T; //K
-        Pr2 = gasOblique.mix.Pr;
+        Pr2 = gasOblique.mix.Pr; // ratio lol
         cp = gasOblique.mix.Cp * 1000.0; //J/kg-K
     }
     else if (Mach > 1.0) {
@@ -274,27 +241,23 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         U2 = shock.u2_CPG; //m/s
         rho2 = shock.rho2_CPG; //kg/m3
         P2 = shock.P2_CPG; //Pa
-        h2 = shock.h2_CPG * 1000.0; //J/kg
+        h2 = shock.h2_CPG * 1000.0;//J/kg
         Te = shock.T2_CPG; //K
 
-        //Use EquilFlow to obtain edge transport properties
+        //get transport props at edge again 
 		gasTstar.Composition(1, Te, P2);
 
         double mu2 = gasTstar.mix.mu;
         double kf2 = gasTstar.mix.kf;
-
-        //Calculate edge Prandtl number assuming CPG
         Pr2 = mu2 * cp / kf2;
+
+     
     }
 
     else {
         //No oblique shock solution for subsonic flow
         return 0.0;
     }
-
-    ////////////////////////////////////////////////////////////////
-    //Reference Temperature Method
-    ////////////////////////////////////////////////////////////////
 
     //Calculate edge speed of sound and Mach number
     double ae = sqrt(gamma * R_e * Te);
@@ -306,10 +269,11 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     //Use EquilFlow to get reference transport properties
 	gasTstar.Composition(1, Tstar, P2);
 
+
+
+    //Calculate transport and other properties 
     double kf_star = gasTstar.mix.kf;
     double mu_star = gasTstar.mix.mu;
-
-    //Calculate reference density and specific heat
     double rho_star;
     double cp_star;
 
@@ -355,6 +319,13 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     //Calculate reference temperature heating
     double qrefx = rho2 * U2 * C_h * (Hr - hw);
 
+   
+    //std::cout << "rho2=" << rho2 << " P2=" << P2 << " Te=" << Te << " Ue=" << U2
+    //    << " Me=" << Me << " Tstar=" << Tstar << " rhoStar=" << rho_star
+    //    << " muStar=" << mu_star << " Re=" << Re_star_x << " Ch=" << C_h
+    //    << " Hr=" << Hr << std::endl;
+    
+    
     return qrefx;
 }
 
@@ -370,13 +341,9 @@ HeatingData GetHeating(const Trajectory& trajectory, double Rn,
     //Calculate surface running length
     double s = getRunningLength(x, vehicleType);
 
-    //Check that running length is valid
-    if(!std::isfinite(s) || s <= 0.0){
-        throw std::invalid_argument("Invalid reference heating location or running length");
-    }
-
     for(int i = 0; i < trajectory.t.size(); i++){
-
+        lastBeta = 0;
+        //std::cout << i << endl;
         //Get freestream atmospheric properties
         double alt_km = trajectory.h[i] / 1000.0;
         AtmosProperties atm = getAtmosphere(alt_km);

@@ -189,9 +189,6 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
         std::string path = traj.path().string();
         std::string name = traj.path().stem().string();
 
-        std::cout << "\nStarting case: " << name << std::endl;
-        //std::cout << "Found file: " << name << std::endl; //debug 
-
         //i dont actually save gamma, alpha, v0, etc so we have to get them from the file name
         //this did mean renaming the baseline files to match this format
         char vehicleName[10];
@@ -212,10 +209,15 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
         //get vehicle type out from the heading
         VehicleType type;
         if (vehicle_tostring == "cone") {
+            continue;//configured like this to help me finish sizing
             type = VehicleType::Cone;   Rn = 0.1; deltaC = 40.6 * 3.14159265 / 180.0;
+            if (alpha_deg != 0)
+                continue;
         }
         else {
             type = VehicleType::Conoid; Rn = 1.5; deltaC = 30.0 * 3.14159265 / 180.0;
+            if (alpha_deg != 18)
+                continue;
         }
 
         //run heating code. this will take a while sadly.
@@ -237,6 +239,7 @@ void SweepHeating(const std::string& outputFolder, const std::string& folder) {
 
         //try to get the data into a file for processing
         summary << name << "," << vehicle_tostring << "," << gamma_deg << "," << V0 << "," << alpha_deg << ","<< HeatData.qmax_stag << "," << HeatData.qload_stag << ","<< HeatData.qmax_ref << "," << HeatData.qload_ref << "\n";
+       summary.flush();
         //printing statments:
         std::cout<<"\n" << vehicle_tostring << " --- gamma = " << gamma_deg << " --- alpha = " << alpha_deg << "\n qmax STAG : " << HeatData.qmax_stag << "       Qload STAG : " << HeatData.qload_stag << "\nQmax REF : "
         << HeatData.qmax_ref << "    Qload REF:  " << HeatData.qload_ref << std::endl;
