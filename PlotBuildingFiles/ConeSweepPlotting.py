@@ -1,8 +1,10 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 
+from pathlib import Path
+
 # Read data
-filename = r"C:\Users\Hunter Rohovit\Downloads\Cone_sweep.csv"
+filename = Path(__file__).resolve().parent.parent / "HeatingData" / "Cone_sweep.csv"
 df = pd.read_csv(filename)
 
 # Get angles of attack
@@ -24,14 +26,7 @@ plt.rcParams.update({
 })
 
 # Color palette
-colors = [
-    "#000000",  # Alpha = 0 deg
-    "#0072B2",  # Alpha = 1 deg
-    "#56B4E9",  # Alpha = 2 deg
-    "#009E73",  # Alpha = 3 deg
-    "#E69F00",  # Alpha = 4 deg
-    "#D55E00"   # Alpha = 5 deg
-]
+colors = ["#000000", "#0072B2", "#56B4E9", "#009E73", "#E69F00", "#D55E00"]
 
 # Plot parameters
 plots = [
@@ -48,16 +43,13 @@ plots = [
      r"$Q_{ref}$ (J/cm$^2$)")
 ]
 
-# Create 2x2 subplot figure
 fig, axes = plt.subplots(2, 2, figsize=(14, 9))
 axes = axes.flatten()
 
-# Generate plots
 for ax, (column, title, ylabel) in zip(axes, plots):
 
     for i, alpha in enumerate(alphaVals):
 
-        # Get data for current angle of attack
         data = df[df["Alpha_deg"] == alpha]
         data = data.sort_values("Gamma_deg")
 
@@ -74,10 +66,7 @@ for ax, (column, title, ylabel) in zip(axes, plots):
         )
 
     # Axis labels and titles
-    ax.set_xlabel(
-        r"Initial Flight Path Angle, $\gamma_0$ (deg)",
-        fontsize=16
-    )
+    ax.set_xlabel(r"Initial Flight Path Angle, $\gamma_0$ (deg)",fontsize=16)
     ax.set_ylabel(ylabel, fontsize=18)
     ax.set_title(title, fontsize=17, pad=12)
 
@@ -90,21 +79,12 @@ for ax, (column, title, ylabel) in zip(axes, plots):
     ax.tick_params(top=True, right=True)
 
     # Grid formatting
-    ax.grid(
-        True,
-        linestyle="-",
-        linewidth=0.7,
-        color="#B0B0B0",
-        alpha=0.5
-    )
+    ax.grid(True,linestyle="-",linewidth=0.7,color="#B0B0B0", alpha=0.5)
     ax.set_axisbelow(True)
 
-# Shared legend
 handles, labels = axes[0].get_legend_handles_labels()
 
-fig.legend(
-    handles,
-    labels,
+fig.legend(handles,labels,
     loc="lower center",
     ncol=len(alphaVals),
     fontsize=20,
@@ -115,22 +95,6 @@ fig.legend(
 )
 
 # Adjust subplot spacing
-fig.tight_layout(
-    rect=[0, 0.09, 1, 1],
-    h_pad=2.0,
-    w_pad=2.5
-)
-
-# Save figures
-fig.savefig(
-    "Cone_Heating_Sweep.png",
-    dpi=600,
-    bbox_inches="tight"
-)
-
-fig.savefig(
-    "Cone_Heating_Sweep.pdf",
-    bbox_inches="tight"
-)
+fig.tight_layout(rect=[0, 0.09, 1, 1],h_pad=2.0,w_pad=2.5)
 
 plt.show()

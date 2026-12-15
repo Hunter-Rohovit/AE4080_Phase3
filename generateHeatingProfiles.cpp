@@ -15,7 +15,7 @@ int main() {
 
     // conid geometry
     double SF = 1.2; //scale factor
-    double deltaC = 30.0 * PI / 180.0;    // rad, deflection angle
+    double deltaC = 30.0 * PI / 180.0;// rad, deflection angle
     std::vector<Vehicle> vehicles = {
         { "cone",   VehicleType::Cone,   500.0, PI * a * b,
           { 0.0, 1.0, 2.0, 3.0, 4.0, 5.0 } },
@@ -23,7 +23,6 @@ int main() {
           { 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0 } }
     };
 
-    //SweepTrajs(vehicles, "sweep_trajectories");
     SweepHeating("ConeHeatingData_v3", "sweep_trajectories");
 
 }

@@ -1,43 +1,39 @@
 import pandas as pd
 import matplotlib.pyplot as plt
 import math as math
-# df = pd.read_csv('cone_gamma-5deg_V7.8239kms_alpha0.0deg_trajectory_heating.csv')
+from pathlib import Path
 
-# plt.grid(True)
+data_folder = Path(__file__).resolve().parent.parent / "BaselineTrajectories" / "Heating"
+df = pd.read_csv(data_folder / "cone_gamma-5deg_V7.8239kms_alpha0.0deg_trajectory_heating.csv")
+plt.grid(True)
 
-# plt.ylabel('Stagnation Point Heat flux (W/cm^2)')
-# plt.plot(df['Time'], df['q_stag_Wcm2'],"r",label="Stagnation Point Heating")
-# plt.xlabel("Time (s)")
-# plt.twinx()
-# plt.plot(df['Time'], df['q_ref_Wcm2'],'b',label ="Reference heating at x = 0.875m")
-# plt.ylabel('Reference Point Heat flux (W/cm^2)')
-
-
-
-# plt.figlegend()
+plt.ylabel('Stagnation Point Heat flux (W/cm^2)')
+plt.plot(df['Time'], df['q_stag_Wcm2'],"r",label="Stagnation Point Heating")
+plt.xlabel("Time (s)")
+plt.twinx()
+plt.plot(df['Time'], df['q_ref_Wcm2'],'b',label ="Reference heating at x = 0.875m")
+plt.ylabel('Reference Point Heat flux (W/cm^2)')
 
 
-# plt.show()
+plt.figlegend()
 
 
-
-# df = pd.read_csv('conoid_gamma-5deg_V7.8239kms_alpha18.0deg_trajectory_heating.csv')
-
-# plt.grid(True)
-
-# plt.ylabel('Stagnation Point Heat flux (W/cm^2)')
-# plt.plot(df['Time'], df['q_stag_Wcm2'],"r",label="Stagnation Point Heating")
-
-# plt.twinx()
-# plt.plot(df['Time'], df['q_ref_Wcm2'],'b',label ="Reference heating at x = 0.875m")
-# plt.ylabel('Reference Point Heat flux (W/cm^2)')
-# plt.xlabel("Time (s)")
-# plt.figlegend()
-
-# plt.show()
+plt.show()
 
 
+df = pd.read_csv(data_folder / "conoid_gamma-5deg_V7.8239kms_alpha18.0deg_trajectory_heating.csv")
+plt.grid(True)
 
+plt.ylabel('Stagnation Point Heat flux (W/cm^2)')
+plt.plot(df['Time'], df['q_stag_Wcm2'],"r",label="Stagnation Point Heating")
+
+plt.twinx()
+plt.plot(df['Time'], df['q_ref_Wcm2'],'b',label ="Reference heating at x = 0.875m")
+plt.ylabel('Reference Point Heat flux (W/cm^2)')
+plt.xlabel("Time (s)")
+plt.figlegend()
+
+plt.show()
 
 #Also doing some calcs here
 a = 1.5

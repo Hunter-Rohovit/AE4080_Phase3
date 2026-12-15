@@ -3,7 +3,6 @@
 #include "EquilFlow.h"
 #include "Aerodynamics.h"
 #include <cmath>
-#include <stdexcept>
 #include <iostream>
 
 EquilFlow gasNormal("E9"); 
@@ -26,6 +25,8 @@ const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 
 //Number of time steps between heating calculations
 const int modulo = 10.0;
 
+
+//Hard code cone and conoid geometry data
 const double cone_x[] = {
     0.151900, 0.224541, 0.297180, 0.369818,
     0.442456, 0.515095, 0.587733, 0.660372,
@@ -43,7 +44,6 @@ const double cone_s[] = {
     1.53074, 1.62641, 1.72208, 1.81775,
     1.91343, 2.00910, 2.10480
 };
-
 
 const double conoid_x[] = {
     0.000000, 0.083333, 0.166667, 0.250000,
@@ -186,6 +186,7 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     //Determine if CPG assumption is being used
     bool CPG = Mach <= 5.0;
 
+    //Use equilflow above mach 5
     if (Mach > 5.0) {
         
         double alt_km = trajectory.h[i] / 1000.0;
@@ -200,7 +201,6 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         double tanBeta = 0.5 * ((1.0 / tan(deltaC)) * (ratio - 1.0) - sqrt(pow((1.0 / tan(deltaC)) * (1.0 - ratio), 2) - 4.0 * ratio));
 
         if (!std::isnan(tanBeta)) {
-
 
             lastBeta = atan(tanBeta) * 180.0 / 3.14159265;
 
@@ -222,6 +222,7 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         Pr2 = gasOblique.mix.Pr; // ratio lol
         cp = gasOblique.mix.Cp * 1000.0; //J/kg-K
     }
+    //Assume CPG if less than mach 5
     else if (Mach > 1.0) {
 
         //Use CPG oblique shock relations
@@ -250,11 +251,8 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         double kf2 = gasTstar.mix.kf;
         Pr2 = mu2 * cp / kf2;
 
-     
     }
-
     else {
-        //No oblique shock solution for subsonic flow
         return 0.0;
     }
 
@@ -267,8 +265,6 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
 
     //Use EquilFlow to get reference transport properties
 	gasTstar.Composition(1, Tstar, P2);
-
-
 
     //Calculate transport and other properties 
     double kf_star = gasTstar.mix.kf;
@@ -317,13 +313,6 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
     //Calculate reference temperature heating
     double qrefx = rho2 * U2 * C_h * (Hr - hw);
 
-   
-    //std::cout << "rho2=" << rho2 << " P2=" << P2 << " Te=" << Te << " Ue=" << U2
-    //    << " Me=" << Me << " Tstar=" << Tstar << " rhoStar=" << rho_star
-    //    << " muStar=" << mu_star << " Re=" << Re_star_x << " Ch=" << C_h
-    //    << " Hr=" << Hr << std::endl;
-    
-    
     return qrefx;
 }
 

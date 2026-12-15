@@ -25,7 +25,7 @@ int main() {
           { 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0 } }
     };
 
-    // Generate trajectories only; no heating calculations.
+    // Generate trajectories only
     SweepTrajs(vehicles, "sweep_trajectories");
     return 0;
 
