@@ -124,7 +124,7 @@ static double FayRiddell(double Pr_e, double rho_e, double mu_e,double h0, doubl
 }
 static double getStagHeating(const Trajectory& trajectory, double Rn, AtmosProperties atm, int i) {
 	double V = trajectory.V[i];//m/s
-	double alt_km = trajectory.h[i] / 1000.0; // km, ALTITUDE, h is confusing me lol
+	double alt_km = trajectory.h[i] / 1000.0; // km, ALTITUDE
 
 	double T_inf = atm.T;//k
 	double P_inf = atm.P;//pa
@@ -194,7 +194,6 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
 
         gasOblique.ObliqueShock(alt_km, Mach, deltaCRAD, lastBeta);
 
-
         double ratio = gasOblique.mix.rho / atm.rho;
         double rho1 = atm.rho; 
         rho2 = gasOblique.mix.rho;   
@@ -209,7 +208,6 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
             rho2 = gasOblique.mix.rho;
 
         }
-
 
         //Read the final evaluated post-shock state.
         R_e = Rbar / gasOblique.mix.MW; //J/kg-K
