@@ -24,7 +24,7 @@ const double mu_w = 1.716e-5 * pow(Tw / 273.15, 1.5) * (273.15 + 110.4) / (Tw + 
 
 
 //Number of time steps between heating calculations
-const int modulo = 10;
+const int modulo = 10.0;
 
 const double cone_x[] = {
     0.151900, 0.224541, 0.297180, 0.369818,
@@ -202,7 +202,7 @@ static double getRefHeating(const Trajectory& trajectory, double deltaC,
         if (!std::isnan(tanBeta)) {
 
 
-            lastBeta = atan(tanBeta) * 180.0 / 3.14159265 -1.0;
+            lastBeta = atan(tanBeta) * 180.0 / 3.14159265;
 
             gasOblique.ObliqueShock(alt_km, Mach, deltaCRAD, lastBeta);
 

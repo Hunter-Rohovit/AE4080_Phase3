@@ -13,11 +13,8 @@ struct State {
     double h; // m, Geometric altitude
 };
 
-State TrajectoryEOM(const State &X, double m,
-                    double Aref, double CL, double CD);
-
-State RK4(const State &X, double dt, double m,
-          double Aref, double CL, double CD);
+State TrajectoryEOM(const State &X, double m,double Aref, double CL, double CD);
+State RK4(const State &X, double dt, double m, double Aref, double CL, double CD);
 
 // Stores the complete trajectory time history
 struct Trajectory {

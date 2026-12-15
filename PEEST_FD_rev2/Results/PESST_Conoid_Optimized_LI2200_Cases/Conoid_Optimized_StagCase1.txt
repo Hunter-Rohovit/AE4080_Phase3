@@ -1,0 +1,51 @@
+ PESST Thermal Module v3.0
+ 
+ 
+      ----   BEGIN INITIALIZATION   ----
+ 
+ 1st guess of TPS (cm):  6.000
+ TbondMax (C) :    88.8924
+ fi :    -161.1077
+ 
+ 2nd guess of TPS (cm):  6.200
+ TbondMax (C) :    69.5392
+ fiml :  -180.4608
+ 
+ ***** Poor Initial Guess, Recomputing *****
+ 
+ 1st guess of TPS (cm):  3.000
+ TbondMax (C) :   713.5277
+ fi :     463.5276
+ 
+ 2nd guess of TPS (cm):  3.200
+ TbondMax (C) :   644.0409
+ fiml :   394.0409
+ 
+       ----   BEGIN SECANT METHOD   ----
+ 
+ Next TPS (cm) :  4.334
+ TbondMax (C) :   352.3296
+ error :   102.3295
+ 
+ Next TPS (cm) :  4.712
+ TbondMax (C) :   274.3766
+ error :    24.3766
+ 
+ Next TPS (cm) :  4.830
+ TbondMax (C) :   252.3931
+ error :     2.3931
+ 
+ Next TPS (cm) :  4.843
+ TbondMax (C) :   250.0938
+ error :     0.0938
+ 
+ 
+ Bondline T:  250.094 C
+ Thickness req. for insulation:  4.8432 cm
+ Total Recession:  0.0000 cm
+ Calculated TPS Thickness:  4.8432 cm
+ Areal weight:   17.068 kg/m2
+ iterations:   4
+ 
+ ** Program Complete **
+ 

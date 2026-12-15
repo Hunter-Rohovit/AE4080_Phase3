@@ -1,0 +1,15 @@
+
+      ***** SIZING ERROR *****
+
+ The layer you are sizing is inconsistent
+ with the bondline temperature and or thickness
+ of the layer above it
+ 
+ **************************************************
+ 
+ Please change the target bondline temperature
+ or the thickness of the preceeding layer
+ 
+ **************************************************
+ 
+ last thickness was  0.000000000000000E+000
